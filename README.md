@@ -143,7 +143,7 @@ All of it is a single self-contained PowerShell file with inline C# — nothing 
 
 ### Установка
 
-📄 **Подробная пошаговая инструкция со скриншотами шагов и разбором проблем: [УСТАНОВКА.md](УСТАНОВКА.md)**
+📄 **Подробная пошаговая инструкция с разбором типовых проблем: [УСТАНОВКА.md](УСТАНОВКА.md)**
 
 1. Скачать репозиторий: [Download ZIP](https://github.com/w1zardz/mic-volume-guard/archive/refs/heads/master.zip), распаковать в любую папку (например `C:\Tools\mic-volume-guard`).
 2. Запустить **`Install.bat`** двойным кликом. Права администратора не нужны.
