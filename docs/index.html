@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mic Volume Guard — Microphone Volume Locker for Windows 10 &amp; 11 (free, open source)</title>
+<meta name="description" content="Free open-source microphone volume locker for Windows 10 and 11. Locks every microphone at 100% and instantly reverts any change made by Discord, Zoom, Teams, OBS, games or audio drivers. Event-driven, no dependencies, runs in the background.">
+<meta name="keywords" content="microphone volume locker, lock mic volume windows, mic volume keeps changing windows 11, microphone volume resets itself, set microphone to 100 permanently, prevent apps from changing microphone volume, discord lowers mic volume, realtek microphone volume resets, wasapi volume lock, powershell microphone script">
+<link rel="canonical" href="https://w1zardz.github.io/mic-volume-guard/">
+<link rel="alternate" hreflang="en" href="https://w1zardz.github.io/mic-volume-guard/">
+<link rel="alternate" hreflang="ru" href="https://w1zardz.github.io/mic-volume-guard/ru/">
+<link rel="alternate" hreflang="x-default" href="https://w1zardz.github.io/mic-volume-guard/">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mic Volume Guard">
+<meta property="og:title" content="Mic Volume Guard — Microphone Volume Locker for Windows">
+<meta property="og:description" content="Locks every microphone at 100% and reverts any change within milliseconds. Free, open source, no dependencies.">
+<meta property="og:url" content="https://w1zardz.github.io/mic-volume-guard/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Mic Volume Guard — Microphone Volume Locker for Windows">
+<meta name="twitter:description" content="Locks every microphone at 100% and reverts any change within milliseconds.">
+<link rel="stylesheet" href="_style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"SoftwareApplication","name":"Mic Volume Guard","alternateName":"Windows Microphone Volume Locker","applicationCategory":"UtilitiesApplication","applicationSubCategory":"Audio utility","operatingSystem":"Windows 10, Windows 11","softwareVersion":"1.0.0","url":"https://w1zardz.github.io/mic-volume-guard/","downloadUrl":"https://github.com/w1zardz/mic-volume-guard","installUrl":"https://github.com/w1zardz/mic-volume-guard#install-30-seconds","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Open-source microphone volume locker for Windows. Keeps every recording device at 100% and instantly reverts any volume change made by applications or drivers.","featureList":["Locks every microphone, not only the default device","Event-driven via Windows Core Audio (WASAPI) notifications","Automatic detection of newly connected microphones","Runs hidden in the background at logon","No dependencies, no administrator rights"],"author":{"@type":"Person","name":"w1zardz","url":"https://github.com/w1zardz"}},
+{"@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Why does my microphone volume keep changing by itself in Windows 11?","acceptedAnswer":{"@type":"Answer","text":"Applications such as Discord, Zoom, Microsoft Teams, Skype and OBS, as well as audio drivers, are allowed to take exclusive control of a recording device and set their own level. Windows communications ducking can also lower it when a call starts. A volume locker reverts those changes automatically."}},
+{"@type":"Question","name":"How do I permanently set my microphone to 100% in Windows?","acceptedAnswer":{"@type":"Answer","text":"Setting the slider to 100 is not permanent because applications can change it back. Mic Volume Guard subscribes to Windows Core Audio volume notifications and restores 100% within milliseconds every time something lowers it, for every recording device on the machine."}},
+{"@type":"Question","name":"Does a microphone volume locker need administrator rights?","acceptedAnswer":{"@type":"Answer","text":"No. Endpoint volume is a per-user setting, so the locker runs as a normal user through a scheduled task created at install time."}},
+{"@type":"Question","name":"Is 100% microphone volume bad for sound quality?","acceptedAnswer":{"@type":"Answer","text":"No. 100% is the normal maximum of the digital gain. Distortion usually comes from the separate Microphone Boost setting (+10 to +30 dB), which Mic Volume Guard never changes."}},
+{"@type":"Question","name":"Does it lock all microphones or only the default one?","acceptedAnswer":{"@type":"Answer","text":"All of them. Every active recording endpoint is hooked, including USB headsets, laptop microphone arrays, webcam microphones, capture cards, virtual cables and Bluetooth headsets. Newly connected devices are locked automatically."}}]},
+{"@type":"HowTo","name":"How to lock microphone volume at 100% in Windows","totalTime":"PT1M","tool":[{"@type":"HowToTool","name":"Windows 10 or 11"}],"step":[
+{"@type":"HowToStep","position":1,"name":"Download","text":"Download the Mic Volume Guard repository as a ZIP file and extract it to a permanent folder such as C:\\Tools\\mic-volume-guard."},
+{"@type":"HowToStep","position":2,"name":"Install","text":"Double click Install.bat. No administrator rights are required."},
+{"@type":"HowToStep","position":3,"name":"Verify","text":"Run Status.bat to confirm every recording device now reports 100%."}]}]}
+</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+<span class="lang"><a href="./ru/">Русский</a></span>
+<h1>Mic Volume Guard</h1>
+<p class="lead">Free open-source <strong>microphone volume locker for Windows 10 and 11</strong>. It keeps <strong>every</strong> microphone at 100% and reverts any change within milliseconds.</p>
+<a class="btn" href="https://github.com/w1zardz/mic-volume-guard">Get it on GitHub</a>
+<a class="btn alt" href="https://github.com/w1zardz/mic-volume-guard/archive/refs/heads/master.zip">Download ZIP</a>
+</header>
+
+<h2>Microphone volume keeps changing by itself?</h2>
+<p>You set the microphone to 100%, join a call, and it is back at 62% — or 0%. Discord, Zoom, Microsoft Teams, Skype, OBS, games and audio drivers (Realtek, NVIDIA Broadcast, headset software) are all allowed to grab a recording device and set their own level. Mic Volume Guard puts it back, automatically, forever.</p>
+
+<h2>What it does</h2>
+<ul>
+<li><strong>Locks every microphone</strong> — USB headset, laptop mic array, webcam mic, capture card, virtual cable, Bluetooth headset. Not only the default device.</li>
+<li><strong>Event-driven</strong> — it subscribes to Windows Core Audio (WASAPI) volume notifications. Reaction time is roughly 1–5 ms, not a one-second polling delay.</li>
+<li><strong>Zero CPU while idle</strong> — the process sleeps until Windows wakes it.</li>
+<li><strong>Auto-detects new devices</strong> — plug a headset in and it is locked immediately.</li>
+<li><strong>Background autostart</strong> — a hidden scheduled task, no console window, no tray icon, no administrator rights.</li>
+<li><strong>Zero dependencies</strong> — a single PowerShell file with inline C# COM interop. No Python, no .NET SDK, no installer.</li>
+</ul>
+
+<h2>Install in 30 seconds</h2>
+<ol>
+<li>Download the ZIP and extract it, for example to <code>C:\Tools\mic-volume-guard</code>.</li>
+<li>Double click <code>Install.bat</code>.</li>
+<li>Done — every microphone is pinned at 100% and the locker starts with Windows.</li>
+</ol>
+<pre><code>powershell -ExecutionPolicy Bypass -File .\Install.ps1 -Target 100 -Unmute</code></pre>
+
+<h2>Event lock vs. polling script</h2>
+<table>
+<tr><th></th><th>Polling loop</th><th>Mic Volume Guard</th></tr>
+<tr><td>Reaction time</td><td>up to 1000 ms</td><td><strong>~1–5 ms</strong></td></tr>
+<tr><td>CPU when idle</td><td>wakes 86 400 times a day</td><td><strong>0 — sleeps</strong></td></tr>
+<tr><td>New USB microphone</td><td>after the next rescan</td><td><strong>instantly</strong></td></tr>
+<tr><td>Dependencies</td><td>varies</td><td><strong>none</strong></td></tr>
+</table>
+
+<h2>How it works</h2>
+<p><code>IMMDeviceEnumerator</code> enumerates every active capture endpoint, <code>IAudioEndpointVolume.RegisterControlChangeNotify</code> installs a callback on each one, and <code>IMMNotificationClient</code> reports devices being connected or removed. When a change arrives, a worker thread restores the target level using a private event-context GUID, so the locker never reacts to its own writes. A safety re-scan every 30 seconds covers drivers that change the level silently.</p>
+
+<h2>FAQ</h2>
+<div class="faq"><b>Why does my microphone volume keep changing by itself in Windows 11?</b>Applications such as Discord, Zoom, Teams, Skype and OBS, plus audio drivers, can take exclusive control of a recording device and set their own level. Windows communications ducking lowers it further when a call starts.</div>
+<div class="faq"><b>How do I permanently set my microphone to 100%?</b>Moving the slider is not permanent, because applications change it back. A locker restores 100% every time something lowers it — this one does it in milliseconds, for every recording device.</div>
+<div class="faq"><b>Does it need administrator rights?</b>No. Endpoint volume is a per-user setting, so it runs as a normal user.</div>
+<div class="faq"><b>Is 100% microphone volume bad for sound quality?</b>No. 100% is the normal maximum of the digital gain. Distortion comes from the separate Microphone Boost setting, which this tool never touches.</div>
+<div class="faq"><b>Does it lock all microphones or only the default one?</b>All of them, including devices connected later.</div>
+
+<h2>Troubleshooting</h2>
+<h3>The volume keeps flipping back and forth</h3>
+<p>A driver is re-asserting its own level. Disable <em>Sound → Recording → your microphone → Advanced → “Allow applications to take exclusive control of this device”</em>.</p>
+<h3>Volume drops only when a call starts</h3>
+<p>That is Windows communications ducking: <em>Control Panel → Sound → Communications → “Do nothing”</em>.</p>
+
+<footer>
+<p>MIT licensed · <a href="https://github.com/w1zardz/mic-volume-guard">Source code on GitHub</a> · <a href="./ru/">Русская версия</a></p>
+</footer>
+</div>
+</body>
+</html>

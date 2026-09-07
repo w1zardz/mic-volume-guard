@@ -1,0 +1,86 @@
+name: Test on Windows
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: PowerShell 5.1 on Windows
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Parse every PowerShell file
+        shell: powershell
+        run: |
+          $failed = $false
+          Get-ChildItem -Recurse -Filter *.ps1 | ForEach-Object {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) {
+              $failed = $true
+              Write-Host "PARSE ERROR in $($_.Name):" -ForegroundColor Red
+              $errors | ForEach-Object { Write-Host "  $($_.Extent.StartLineNumber): $($_.Message)" }
+            } else {
+              Write-Host "OK  $($_.Name)"
+            }
+          }
+          if ($failed) { exit 1 }
+
+      - name: Start Windows Audio service (best effort)
+        shell: powershell
+        continue-on-error: true
+        run: |
+          Set-Service -Name Audiosrv -StartupType Manual -ErrorAction SilentlyContinue
+          Start-Service -Name Audiosrv -ErrorAction SilentlyContinue
+          Get-Service Audiosrv | Format-Table -AutoSize
+
+      - name: Compile the Core Audio interop and list devices
+        shell: powershell
+        run: |
+          $out = & .\src\MicVolumeGuard.ps1 -Status 2>&1 | Out-String
+          Write-Host $out
+          if ($out -match 'error CS|Cannot add type|Add-Type : ') {
+            Write-Host 'C# interop failed to compile.' -ForegroundColor Red
+            exit 1
+          }
+          Write-Host 'Interop compiled.' -ForegroundColor Green
+
+      - name: Apply once
+        shell: powershell
+        run: |
+          $out = & .\src\MicVolumeGuard.ps1 -Once -Target 100 2>&1 | Out-String
+          Write-Host $out
+          if ($out -match 'error CS|Cannot add type') { exit 1 }
+
+      - name: Run the locker for 10 seconds
+        shell: powershell
+        run: |
+          $log = "$env:LOCALAPPDATA\MicVolumeGuard\MicVolumeGuard.log"
+          Remove-Item $log -ErrorAction SilentlyContinue
+          $p = Start-Process powershell -PassThru -WindowStyle Hidden `
+                 -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','src\MicVolumeGuard.ps1','-Quiet','-RescanSeconds','2'
+          Start-Sleep -Seconds 10
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
+          if (-not (Test-Path $log)) { Write-Host 'No log produced.' -ForegroundColor Red; exit 1 }
+          $content = Get-Content $log -Raw
+          Write-Host $content
+          if ($content -notmatch 'Mic Volume Guard started') { exit 1 }
+          if ($content -match 'error CS|worker error') { exit 1 }
+          Write-Host 'Locker ran cleanly.' -ForegroundColor Green
+
+      - name: Install and uninstall the scheduled task
+        shell: powershell
+        run: |
+          .\Install.ps1 -Target 100
+          Get-ScheduledTask -TaskName MicVolumeGuard | Format-Table -AutoSize
+          Start-Sleep -Seconds 3
+          .\Uninstall.ps1
+          $task = Get-ScheduledTask -TaskName MicVolumeGuard -ErrorAction SilentlyContinue
+          if ($task) { Write-Host 'Task was not removed.' -ForegroundColor Red; exit 1 }
+          Write-Host 'Install/uninstall cycle OK.' -ForegroundColor Green

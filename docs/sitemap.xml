@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://w1zardz.github.io/mic-volume-guard/</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://w1zardz.github.io/mic-volume-guard/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://w1zardz.github.io/mic-volume-guard/ru/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://w1zardz.github.io/mic-volume-guard/"/>
+  </url>
+  <url>
+    <loc>https://w1zardz.github.io/mic-volume-guard/ru/</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://w1zardz.github.io/mic-volume-guard/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://w1zardz.github.io/mic-volume-guard/ru/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://w1zardz.github.io/mic-volume-guard/"/>
+  </url>
+</urlset>

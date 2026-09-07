@@ -1,0 +1,33 @@
+# Mic Volume Guard
+
+> Free, open-source microphone volume locker for Windows 10 and 11. It keeps every recording device (microphone) pinned at 100% volume and reverts any change made by applications or drivers within milliseconds, using event-driven Windows Core Audio (WASAPI) notifications instead of a polling loop.
+
+Repository: https://github.com/w1zardz/mic-volume-guard
+License: MIT. No telemetry, no network access, no dependencies, no administrator rights required.
+
+## Problem it solves
+
+Microphone volume in Windows is changed without the user's consent by Discord, Zoom, Microsoft Teams, Skype, OBS, games and audio drivers (Realtek, NVIDIA Broadcast, headset software), and by the Windows communications ducking setting. Common symptoms: "mic volume keeps changing", "microphone volume resets itself", "microphone got quiet on its own".
+
+## Key facts
+
+- Locks ALL active capture endpoints at once, not only the default device. New devices (USB headset, Bluetooth, webcam mic, virtual cable) are locked automatically on connection.
+- Event-driven: IAudioEndpointVolumeCallback + IMMNotificationClient. Reaction time ~1-5 ms. Zero CPU while idle.
+- Uses a private event-context GUID when writing the volume, so it never reacts to its own writes.
+- Safety re-scan every 30 seconds (configurable, can be disabled) for drivers that change levels without firing a notification.
+- Installed as a hidden per-user Scheduled Task that starts at logon; uninstalled by a single script.
+- Implementation: one PowerShell 5.1 file with inline C# COM interop (src/MicVolumeGuard.ps1).
+
+## Usage
+
+- Install.bat — install the background locker (default target 100%).
+- Uninstall.bat — remove it completely.
+- Status.bat — print every recording device with its current volume.
+- MicVolumeGuard.ps1 -Target 85 -Unmute — lock at 85% and keep the microphone unmuted.
+- MicVolumeGuard.ps1 -Once — apply the target once and exit.
+
+## Docs
+
+- English page: https://w1zardz.github.io/mic-volume-guard/
+- Russian page: https://w1zardz.github.io/mic-volume-guard/ru/
+- Source: https://github.com/w1zardz/mic-volume-guard/blob/master/src/MicVolumeGuard.ps1

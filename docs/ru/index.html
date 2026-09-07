@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Блокировка громкости микрофона в Windows 10/11 — Mic Volume Guard (бесплатно)</title>
+<meta name="description" content="Бесплатная программа для блокировки громкости микрофона в Windows 10 и 11. Держит все микрофоны на 100% и мгновенно возвращает уровень, если его сбросил Discord, Zoom, Skype, Teams, OBS, игра или драйвер Realtek. Работает в фоне, без зависимостей.">
+<meta name="keywords" content="блокировка громкости микрофона, громкость микрофона сбрасывается сама, микрофон убавляется сам windows 11, зафиксировать громкость микрофона, как поставить микрофон на 100 навсегда, программа для фиксации громкости микрофона, дискорд убавляет микрофон, скайп меняет громкость микрофона, реалтек сбрасывает громкость микрофона, микрофон стал тише сам">
+<link rel="canonical" href="https://w1zardz.github.io/mic-volume-guard/ru/">
+<link rel="alternate" hreflang="ru" href="https://w1zardz.github.io/mic-volume-guard/ru/">
+<link rel="alternate" hreflang="en" href="https://w1zardz.github.io/mic-volume-guard/">
+<link rel="alternate" hreflang="x-default" href="https://w1zardz.github.io/mic-volume-guard/">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mic Volume Guard">
+<meta property="og:title" content="Блокировка громкости микрофона в Windows — Mic Volume Guard">
+<meta property="og:description" content="Держит все микрофоны на 100% и мгновенно возвращает уровень, если его кто-то сбросил. Бесплатно, открытый код.">
+<meta property="og:url" content="https://w1zardz.github.io/mic-volume-guard/ru/">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="../_style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"SoftwareApplication","name":"Mic Volume Guard","alternateName":"Локер громкости микрофона для Windows","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10, Windows 11","softwareVersion":"1.0.0","url":"https://w1zardz.github.io/mic-volume-guard/ru/","downloadUrl":"https://github.com/w1zardz/mic-volume-guard","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"inLanguage":"ru","offers":{"@type":"Offer","price":"0","priceCurrency":"RUB"},"description":"Программа с открытым кодом, которая блокирует громкость всех микрофонов в Windows на 100% и мгновенно возвращает уровень после любого изменения.","author":{"@type":"Person","name":"w1zardz","url":"https://github.com/w1zardz"}},
+{"@type":"FAQPage","inLanguage":"ru","mainEntity":[
+{"@type":"Question","name":"Почему громкость микрофона сбрасывается сама в Windows 11?","acceptedAnswer":{"@type":"Answer","text":"Приложения (Discord, Zoom, Skype, Microsoft Teams, OBS, игры) и звуковые драйверы имеют право забирать устройство записи в монопольное управление и выставлять свой уровень. Дополнительно уровень занижает системная функция связи, которая приглушает звук при звонке. Локер громкости возвращает значение обратно автоматически."}},
+{"@type":"Question","name":"Как поставить микрофон на 100 процентов навсегда?","acceptedAnswer":{"@type":"Answer","text":"Ползунок в настройках не спасает: приложения меняют уровень заново. Mic Volume Guard подписывается на системные события звука Windows Core Audio и восстанавливает 100% за миллисекунды после каждого изменения, причём сразу для всех устройств записи."}},
+{"@type":"Question","name":"Нужны ли права администратора?","acceptedAnswer":{"@type":"Answer","text":"Нет. Громкость устройства — настройка текущего пользователя, поэтому программа работает в обычном режиме через задачу планировщика."}},
+{"@type":"Question","name":"Вредно ли держать микрофон на 100 процентов?","acceptedAnswer":{"@type":"Answer","text":"Нет. 100% — это штатный максимум цифрового усиления. Хрипы и перегруз обычно даёт отдельная настройка «Усиление микрофона» (+10…+30 дБ), которую программа не трогает."}},
+{"@type":"Question","name":"Программа блокирует все микрофоны или только основной?","acceptedAnswer":{"@type":"Answer","text":"Все сразу: USB-гарнитуру, встроенный массив ноутбука, микрофон веб-камеры, карту захвата, виртуальный кабель, Bluetooth-наушники. Новые устройства подхватываются автоматически."}}]},
+{"@type":"HowTo","inLanguage":"ru","name":"Как зафиксировать громкость микрофона на 100% в Windows","totalTime":"PT1M","step":[
+{"@type":"HowToStep","position":1,"name":"Скачать","text":"Скачать репозиторий Mic Volume Guard в виде ZIP и распаковать в постоянную папку, например C:\\Tools\\mic-volume-guard."},
+{"@type":"HowToStep","position":2,"name":"Установить","text":"Запустить Install.bat двойным кликом. Права администратора не нужны."},
+{"@type":"HowToStep","position":3,"name":"Проверить","text":"Запустить Status.bat и убедиться, что все устройства записи показывают 100%."}]}]}
+</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+<span class="lang"><a href="../">English</a></span>
+<h1>Блокировка громкости микрофона в Windows</h1>
+<p class="lead">Бесплатная программа с открытым кодом. Держит <strong>все микрофоны</strong> на 100% и возвращает уровень за миллисекунды, если его кто-то сбросил.</p>
+<a class="btn" href="https://github.com/w1zardz/mic-volume-guard">Открыть на GitHub</a>
+<a class="btn alt" href="https://github.com/w1zardz/mic-volume-guard/archive/refs/heads/master.zip">Скачать ZIP</a>
+</header>
+
+<h2>Громкость микрофона сбрасывается сама?</h2>
+<p>Ставишь 100, заходишь в игру или созвон — и снова 62%, а то и ноль. Тебя не слышат, ты лезешь в настройки, и через час всё повторяется. Причина не в тебе: Discord, Zoom, Skype, Microsoft Teams, OBS, игры и звуковые драйверы (Realtek, NVIDIA Broadcast, софт от гарнитуры) имеют право менять уровень устройства записи. Mic Volume Guard возвращает 100% автоматически и навсегда.</p>
+
+<h2>Что умеет</h2>
+<ul>
+<li><strong>Держит все микрофоны</strong>: USB-гарнитура, встроенный массив ноутбука, микрофон веб-камеры, карта захвата, виртуальный кабель, Bluetooth-наушники — а не только устройство по умолчанию.</li>
+<li><strong>Работает на событиях</strong>, а не на поллинге: подписка на уведомления Windows Core Audio (WASAPI), реакция ~1–5 мс.</li>
+<li><strong>Ноль нагрузки в простое</strong>: процесс спит, пока система его не разбудит.</li>
+<li><strong>Новое устройство подхватывается сразу</strong>: воткнул гарнитуру — она уже под замком, перезапуск не нужен.</li>
+<li><strong>Автозапуск при входе в Windows</strong>, без окна консоли, без иконки в трее, без прав администратора.</li>
+<li><strong>Никаких зависимостей</strong>: один файл PowerShell со встроенным C#. Ни Python, ни .NET SDK, ни установщика.</li>
+</ul>
+
+<h2>Установка за 30 секунд</h2>
+<ol>
+<li>Скачать ZIP и распаковать, например в <code>C:\Tools\mic-volume-guard</code>.</li>
+<li>Запустить <code>Install.bat</code> двойным кликом.</li>
+<li>Готово: все микрофоны залочены на 100%, локер стартует вместе с Windows.</li>
+</ol>
+<pre><code>powershell -ExecutionPolicy Bypass -File .\Install.ps1 -Target 100 -Unmute</code></pre>
+<p>Папку после установки не переносить — задача планировщика ссылается на этот путь.</p>
+
+<h2>События против поллинга</h2>
+<table>
+<tr><th></th><th>Скрипт с циклом</th><th>Mic Volume Guard</th></tr>
+<tr><td>Скорость реакции</td><td>до 1000 мс</td><td><strong>~1–5 мс</strong></td></tr>
+<tr><td>Нагрузка в простое</td><td>86 400 пробуждений в сутки</td><td><strong>0, процесс спит</strong></td></tr>
+<tr><td>Новый USB-микрофон</td><td>после следующего пересканирования</td><td><strong>сразу</strong></td></tr>
+<tr><td>Зависимости</td><td>по-разному</td><td><strong>нет</strong></td></tr>
+</table>
+
+<h2>Как это работает</h2>
+<p><code>IMMDeviceEnumerator</code> перечисляет все активные устройства записи, на каждое ставится колбэк <code>IAudioEndpointVolume.RegisterControlChangeNotify</code>, а <code>IMMNotificationClient</code> сообщает о подключении и отключении устройств. Когда приходит изменение, рабочий поток возвращает целевой уровень со своим приватным GUID контекста события — поэтому локер не реагирует на собственные записи и не уходит в бесконечный цикл. Раз в 30 секунд выполняется страховочное пересканирование на случай драйверов, которые меняют уровень молча.</p>
+
+<h2>Частые вопросы</h2>
+<div class="faq"><b>Почему громкость микрофона сбрасывается сама?</b>Приложения и драйверы забирают устройство в монопольное управление и ставят свой уровень. Плюс система приглушает микрофон при звонках.</div>
+<div class="faq"><b>Как поставить микрофон на 100 навсегда?</b>Ползунок не спасает — нужен локер, который возвращает уровень после каждого чужого изменения. Эта программа делает это за миллисекунды и для всех устройств сразу.</div>
+<div class="faq"><b>Нужны права администратора?</b>Нет, громкость — настройка пользователя.</div>
+<div class="faq"><b>Вредно ли 100%?</b>Нет. Перегруз даёт отдельное «Усиление микрофона» (+10…+30 дБ), его программа не трогает.</div>
+<div class="faq"><b>А если мне надо временно убавить?</b>Запустить <code>Uninstall.bat</code> или поставить другой уровень: <code>-Target 85</code>.</div>
+
+<h2>Если что-то не так</h2>
+<h3>Уровень скачет туда-сюда</h3>
+<p>Драйвер перебивает значение. Снять галку <em>Звук → Запись → микрофон → Дополнительно → «Разрешить приложениям использовать устройство в монопольном режиме»</em>.</p>
+<h3>Громкость падает только при звонке</h3>
+<p>Это системное приглушение: <em>Панель управления → Звук → Связь → «Действие не требуется»</em>.</p>
+<h3>Не запускается после перезагрузки</h3>
+<p>Открыть Планировщик заданий, найти <code>MicVolumeGuard</code>, посмотреть результат последнего запуска. Если папку переносили — запустить <code>Install.bat</code> заново.</p>
+
+<footer>
+<p>Лицензия MIT · <a href="https://github.com/w1zardz/mic-volume-guard">Исходный код на GitHub</a> · <a href="../">English version</a></p>
+</footer>
+</div>
+</body>
+</html>
