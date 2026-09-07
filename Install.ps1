@@ -51,9 +51,11 @@ if ($Unmute) { $arguments += ' -Unmute' }
 Write-Host "Installing scheduled task '$TaskName'..."
 
 # Remove a previous installation, if any.
-schtasks.exe /Query /TN $TaskName 2>$null | Out-Null
-if ($LASTEXITCODE -eq 0) {
-    schtasks.exe /Delete /TN $TaskName /F | Out-Null
+$existing = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+if ($existing) {
+    Write-Host 'Removing the previous installation...'
+    Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
 }
 
 $action    = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument $arguments

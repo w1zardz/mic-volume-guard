@@ -16,10 +16,10 @@ param(
 
 $ErrorActionPreference = 'Continue'
 
-schtasks.exe /Query /TN $TaskName 2>$null | Out-Null
-if ($LASTEXITCODE -eq 0) {
-    schtasks.exe /End /TN $TaskName 2>$null | Out-Null
-    schtasks.exe /Delete /TN $TaskName /F | Out-Null
+$task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+if ($task) {
+    Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
     Write-Host "Scheduled task '$TaskName' removed."
 } else {
     Write-Host "Scheduled task '$TaskName' was not installed."
