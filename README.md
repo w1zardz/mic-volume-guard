@@ -3,10 +3,13 @@
 **Locks the volume of every microphone at 100% and reverts any change instantly.**
 Блокировка громкости микрофона в Windows: держит **все** микрофоны на 100% и мгновенно возвращает уровень, если его кто-то сбросил.
 
+[![Test on Windows](https://github.com/w1zardz/mic-volume-guard/actions/workflows/test.yml/badge.svg)](https://github.com/w1zardz/mic-volume-guard/actions/workflows/test.yml)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows)](https://github.com/w1zardz/mic-volume-guard)
 [![PowerShell](https://img.shields.io/badge/PowerShell-5.1%2B-5391FE?logo=powershell&logoColor=white)](https://github.com/w1zardz/mic-volume-guard)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)](https://github.com/w1zardz/mic-volume-guard)
+
+**Website / Сайт:** [w1zardz.github.io/mic-volume-guard](https://w1zardz.github.io/mic-volume-guard/) · [русская страница](https://w1zardz.github.io/mic-volume-guard/ru/)
 
 > Your microphone volume keeps changing by itself? Discord, Zoom, Teams, Skype, OBS, a game or an audio driver drops it to 40%, 62% or 0% every time you join a call? This tool locks it and puts it back **within milliseconds** — for **every** recording device on the machine, not just the default one.
 
