@@ -56,6 +56,8 @@ A typical "set mic to 100" script runs `while ($true) { set volume; sleep 1 }`. 
 
 ## Install (30 seconds)
 
+> Russian step-by-step guide: [УСТАНОВКА.md](УСТАНОВКА.md)
+
 1. **Download** the repository: [Download ZIP](https://github.com/w1zardz/mic-volume-guard/archive/refs/heads/master.zip) and extract it anywhere (e.g. `C:\Tools\mic-volume-guard`).
 2. **Run `Install.bat`** (double click). No administrator rights needed.
 3. Done. All microphones are locked at 100% and the locker starts with Windows.
@@ -140,6 +142,8 @@ All of it is a single self-contained PowerShell file with inline C# — nothing 
 - Уровень настраивается: `-Target 85`, если 100% нужно не всегда.
 
 ### Установка
+
+📄 **Подробная пошаговая инструкция со скриншотами шагов и разбором проблем: [УСТАНОВКА.md](УСТАНОВКА.md)**
 
 1. Скачать репозиторий: [Download ZIP](https://github.com/w1zardz/mic-volume-guard/archive/refs/heads/master.zip), распаковать в любую папку (например `C:\Tools\mic-volume-guard`).
 2. Запустить **`Install.bat`** двойным кликом. Права администратора не нужны.
