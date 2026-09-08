@@ -117,7 +117,7 @@ Log file: `%LOCALAPPDATA%\MicVolumeGuard\MicVolumeGuard.log`
 5. `IMMNotificationClient` catches devices being added, removed, enabled or disabled, and re-hooks the endpoint list.
 6. A safety re-scan every 30 seconds covers exotic drivers that change the level without firing a notification.
 7. Levels are enforced immediately at startup and after new devices are discovered. Pending events are coalesced per device to keep noisy drivers from growing the work queue indefinitely.
-8. The hidden launcher waits for PowerShell and forwards its exit code. A failed audio worker terminates the host, allowing Task Scheduler to restart it after one minute. Upgrades stop legacy detached processes from the previous installation.
+8. The hidden launcher waits for PowerShell. A failed audio worker terminates the host, and the launcher restarts it after one second, backing off to at most one minute after repeated failures. This also covers runs for which Task Scheduler's retry does not occur; restart-on-failure remains enabled as a fallback. Upgrades stop legacy detached processes from the previous installation.
 
 All of it is a single self-contained PowerShell file with inline C# — nothing is compiled or downloaded at install time.
 
@@ -205,7 +205,7 @@ No network access at all. The guard is plain, readable PowerShell: [`src/MicVolu
 
 ## Regression tests
 
-Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-Guard.ps1` to check syntax, C# compilation, hidden-launcher exit handling, scoped process cleanup, and worker-failure reporting. These tests also run in GitHub Actions.
+Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-Guard.ps1` to check syntax, C# compilation, hidden-launcher recovery and retry backoff, scoped process cleanup, and worker-failure reporting. These tests also run in GitHub Actions.
 
 Add `-Hardware` to verify immediate startup enforcement, event-based restoration with the safety timer disabled, unchanged mute state, single-instance behavior, and idle resource usage on real microphones. Stop any installed guard first. This test briefly changes **all active microphone volumes** and leaves them at **100%**; it does not change mute.
 

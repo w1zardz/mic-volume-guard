@@ -782,7 +782,7 @@ try {
     while ($true) {
         Drain-Log
         if (-not [MicVolumeGuard.MicLock]::IsRunning) {
-            throw 'The audio worker stopped. Exiting with an error so Task Scheduler can restart the guard.'
+            throw 'The audio worker stopped. Exiting with an error so the launcher can restart the guard.'
         }
         $waitMilliseconds = -1
         if ($RescanSeconds -gt 0 -and $rescanClock.Elapsed.TotalSeconds -ge $RescanSeconds) {

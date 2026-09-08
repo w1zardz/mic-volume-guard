@@ -23,19 +23,29 @@ Get-ChildItem -LiteralPath $repo -Recurse -Filter *.ps1 | Where-Object {
 }
 Write-Host 'PASS: PowerShell syntax'
 
-# The real launcher must wait and return the child failure to Task Scheduler.
+# The real launcher must stay alive and restart failed children with backoff.
 Copy-Item -LiteralPath (Join-Path $repo 'src\MicVolumeGuard.vbs') -Destination $testRoot
-Set-Content -LiteralPath (Join-Path $testRoot 'MicVolumeGuard.ps1') -Encoding UTF8 -Value 'Start-Sleep -Milliseconds 1200; exit 23'
+Set-Content -LiteralPath (Join-Path $testRoot 'MicVolumeGuard.ps1') -Encoding UTF8 -Value @'
+$counterPath = Join-Path $PSScriptRoot 'launcher-attempts.txt'
+$attempt = 1
+if (Test-Path -LiteralPath $counterPath) { $attempt = [int](Get-Content -LiteralPath $counterPath) + 1 }
+Set-Content -LiteralPath $counterPath -Value $attempt
+if ($attempt -lt 3) { exit 23 }
+exit 0
+'@
+$launcherClock = [Diagnostics.Stopwatch]::StartNew()
 $launcher = Start-Process -FilePath (Join-Path $env:WINDIR 'System32\cscript.exe') -WindowStyle Hidden -PassThru -ArgumentList (
     '//nologo "{0}"' -f (Join-Path $testRoot 'MicVolumeGuard.vbs'))
 try {
     if ($launcher.WaitForExit(300)) { throw 'Launcher detached from its child.' }
     if (-not $launcher.WaitForExit(10000)) { throw 'Launcher did not exit.' }
-    if ($launcher.ExitCode -ne 23) { throw ('Child failure was lost: ' + $launcher.ExitCode) }
+    if ($launcher.ExitCode -ne 0) { throw ('Launcher did not stop after clean exit: ' + $launcher.ExitCode) }
+    if ([int](Get-Content -LiteralPath (Join-Path $testRoot 'launcher-attempts.txt')) -ne 3) { throw 'Failed children were not restarted.' }
+    if ($launcherClock.ElapsedMilliseconds -lt 3000) { throw 'Repeated failures did not back off.' }
 } finally {
     if (-not $launcher.HasExited) { Stop-Process -Id $launcher.Id -Force }
 }
-Write-Host 'PASS: hidden launcher waits and propagates exit code 23'
+Write-Host 'PASS: hidden launcher restarts failures with backoff, then honors a clean exit'
 
 # Upgrade/uninstall must stop only the specified installation, even when an
 # unrelated process uses the same script filename in a different directory.
@@ -68,6 +78,7 @@ $source = Get-Content -LiteralPath $guard -Raw
 $needle = '(private static void WorkerLoop\(\)\s*\{\s*try\s*\{)'
 if (-not [regex]::IsMatch($source, $needle)) { throw 'Worker injection point was not found.' }
 $faultSource = [regex]::Replace($source, $needle, '$1' + "`r`n" + '                if (DateTime.UtcNow.Year > 2000) throw new Exception("injected worker failure");', 1)
+$faultSource = $faultSource.Replace("'Local\MicVolumeGuard_'", "'Local\MicVolumeGuard_Test_$([guid]::NewGuid().ToString('N'))_'" )
 Set-Content -LiteralPath $faultScript -Value $faultSource -Encoding UTF8
 $faultLog = Join-Path $testRoot 'fault.log'
 $fault = Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -PassThru -ArgumentList (

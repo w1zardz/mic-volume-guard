@@ -6,7 +6,8 @@
     Registers a Scheduled Task that launches the microphone volume locker at logon,
     with no console window, no tray icon and no administrator rights required.
 
-    The task also restarts the locker automatically if the process ever dies.
+    The hidden launcher restarts failed workers, with Task Scheduler recovery
+    enabled as a fallback.
 
 .PARAMETER Target
     Volume to lock every microphone at, in percent. Default: 100.
