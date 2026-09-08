@@ -41,9 +41,11 @@ $ErrorActionPreference = 'Stop'
 $root      = Split-Path -Parent $MyInvocation.MyCommand.Path
 $launcher  = Join-Path $root 'src\MicVolumeGuard.vbs'
 $psScript  = Join-Path $root 'src\MicVolumeGuard.ps1'
+$stopScript = Join-Path $root 'src\Stop-GuardProcess.ps1'
 
 if (-not (Test-Path -LiteralPath $launcher)) { throw "Launcher not found: $launcher" }
 if (-not (Test-Path -LiteralPath $psScript)) { throw "Script not found: $psScript" }
+if (-not (Test-Path -LiteralPath $stopScript)) { throw "Script not found: $stopScript" }
 
 $arguments = '"{0}" -Target {1}' -f $launcher, $Target
 if ($Unmute) { $arguments += ' -Unmute' }
@@ -52,15 +54,23 @@ Write-Host "Installing scheduled task '$TaskName'..."
 
 # Remove a previous installation, if any.
 $existing = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+$oldScriptPaths = @($psScript)
 if ($existing) {
     Write-Host 'Removing the previous installation...'
+    foreach ($oldAction in $existing.Actions) {
+        if ($oldAction.Arguments -match '^"([^"]+\\MicVolumeGuard\.vbs)"(?:\s|$)') {
+            $oldScriptPaths += [IO.Path]::ChangeExtension($Matches[1], '.ps1')
+        }
+    }
     Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
 }
+& $stopScript -ScriptPaths $oldScriptPaths
 
-$action    = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument $arguments
-$trigger   = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
-$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
+$userId    = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$action    = New-ScheduledTaskAction -Execute (Join-Path $env:WINDIR 'System32\wscript.exe') -Argument $arguments -WorkingDirectory $root
+$trigger   = New-ScheduledTaskTrigger -AtLogOn -User $userId
+$principal = New-ScheduledTaskPrincipal -UserId $userId -LogonType Interactive -RunLevel Limited
 $settings  = New-ScheduledTaskSettingsSet `
                 -AllowStartIfOnBatteries `
                 -DontStopIfGoingOnBatteries `
@@ -80,7 +90,7 @@ Register-ScheduledTask -TaskName $TaskName `
 Start-ScheduledTask -TaskName $TaskName
 
 Write-Host ''
-Write-Host "Done. Every microphone is now locked at $Target%." -ForegroundColor Green
+Write-Host "Installed and requested startup at $Target%. Check Status.bat and the log to verify your devices." -ForegroundColor Green
 Write-Host "The locker starts automatically at every logon."
 Write-Host "Log: $env:LOCALAPPDATA\MicVolumeGuard\MicVolumeGuard.log"
 Write-Host "Remove with: powershell -ExecutionPolicy Bypass -File .\Uninstall.ps1"

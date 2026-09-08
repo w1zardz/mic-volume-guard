@@ -24,5 +24,6 @@ For i = 0 To WScript.Arguments.Count - 1
     cmd = cmd & " " & WScript.Arguments(i)
 Next
 
-' 0 = hidden window, False = do not wait
-shell.Run cmd, 0, False
+' Keep the scheduled action alive and propagate failures for RestartOnFailure.
+' 0 = hidden window, True = wait for the child process.
+WScript.Quit shell.Run(cmd, 0, True)

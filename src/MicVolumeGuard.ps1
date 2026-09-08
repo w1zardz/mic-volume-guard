@@ -80,7 +80,8 @@ Set-StrictMode -Version Latest
 $script:Mutex = $null
 if (-not $Once -and -not $Status) {
     $created = $false
-    $script:Mutex = New-Object System.Threading.Mutex($true, 'Global\MicVolumeGuard_SingleInstance', [ref]$created)
+    $userSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $script:Mutex = New-Object System.Threading.Mutex($true, ('Local\MicVolumeGuard_' + $userSid), [ref]$created)
     if (-not $created) {
         Write-Host 'Mic Volume Guard is already running. Exiting.'
         exit 0
@@ -309,8 +310,10 @@ namespace MicVolumeGuard
         private static readonly object _sync = new object();
         private static readonly Dictionary<string, Endpoint> _endpoints = new Dictionary<string, Endpoint>();
         private static readonly ConcurrentQueue<string> _work = new ConcurrentQueue<string>();
+        private static readonly ConcurrentDictionary<string, byte> _pending = new ConcurrentDictionary<string, byte>();
         private static readonly ConcurrentQueue<string> _log = new ConcurrentQueue<string>();
         private static readonly AutoResetEvent _signal = new AutoResetEvent(false);
+        private static readonly AutoResetEvent _logSignal = new AutoResetEvent(false);
 
         private static IMMDeviceEnumerator _enumerator;
         private static DeviceCallback _deviceCallback;
@@ -333,7 +336,11 @@ namespace MicVolumeGuard
         private static void Log(string message)
         {
             _log.Enqueue(message);
+            _logSignal.Set();
         }
+
+        /// <summary>Sleeps until a log, worker exit, or the safety-rescan deadline.</summary>
+        public static void WaitForLog(int milliseconds) { _logSignal.WaitOne(milliseconds); }
 
         /// <summary>Pops one pending log line, or null when the queue is empty.</summary>
         public static string DequeueLog()
@@ -345,14 +352,16 @@ namespace MicVolumeGuard
 
         internal static void QueueEnforce(string deviceId)
         {
-            _work.Enqueue(deviceId);
-            _signal.Set();
+            if (_running && _pending.TryAdd(deviceId, 0))
+            {
+                _work.Enqueue(deviceId);
+                _signal.Set();
+            }
         }
 
         internal static void QueueRescan()
         {
-            _work.Enqueue("*");
-            _signal.Set();
+            QueueEnforce("*");
         }
 
         /// <summary>Forces a full re-enumeration and re-check of every microphone.</summary>
@@ -368,31 +377,44 @@ namespace MicVolumeGuard
         {
             List<string> result = new List<string>();
             IMMDeviceEnumerator enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumeratorComObject());
-            IMMDeviceCollection collection;
-            if (enumerator.EnumAudioEndpoints(E_CAPTURE, DEVICE_STATE_ACTIVE, out collection) != 0) return result.ToArray();
-            uint count;
-            collection.GetCount(out count);
-            for (uint i = 0; i < count; i++)
+            IMMDeviceCollection collection = null;
+            try
             {
-                IMMDevice device;
-                if (collection.Item(i, out device) != 0) continue;
-                string id;
-                device.GetId(out id);
-                string name = GetFriendlyName(device);
-                object volObject;
-                Guid iid = IID_IAudioEndpointVolume;
-                if (device.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out volObject) != 0) continue;
-                IAudioEndpointVolume vol = (IAudioEndpointVolume)volObject;
-                float level;
-                vol.GetMasterVolumeLevelScalar(out level);
-                bool muted;
-                vol.GetMute(out muted);
-                result.Add(string.Format("{0}|{1:0.#}|{2}|{3}", name, level * 100f, muted ? "muted" : "on", id));
-                Marshal.ReleaseComObject(vol);
-                Marshal.ReleaseComObject(device);
+                Marshal.ThrowExceptionForHR(enumerator.EnumAudioEndpoints(E_CAPTURE, DEVICE_STATE_ACTIVE, out collection));
+                uint count;
+                Marshal.ThrowExceptionForHR(collection.GetCount(out count));
+                for (uint i = 0; i < count; i++)
+                {
+                    IMMDevice device;
+                    if (collection.Item(i, out device) != 0) continue;
+                    IAudioEndpointVolume vol = null;
+                    try
+                    {
+                        string id;
+                        Marshal.ThrowExceptionForHR(device.GetId(out id));
+                        string name = GetFriendlyName(device);
+                        object volObject;
+                        Guid iid = IID_IAudioEndpointVolume;
+                        if (device.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out volObject) != 0) continue;
+                        vol = (IAudioEndpointVolume)volObject;
+                        float level;
+                        if (vol.GetMasterVolumeLevelScalar(out level) != 0) continue;
+                        bool muted;
+                        if (vol.GetMute(out muted) != 0) continue;
+                        result.Add(string.Format("{0}|{1:0.#}|{2}|{3}", name, level * 100f, muted ? "muted" : "on", id));
+                    }
+                    finally
+                    {
+                        if (vol != null) Marshal.ReleaseComObject(vol);
+                        Marshal.ReleaseComObject(device);
+                    }
+                }
             }
-            Marshal.ReleaseComObject(collection);
-            Marshal.ReleaseComObject(enumerator);
+            finally
+            {
+                if (collection != null) Marshal.ReleaseComObject(collection);
+                Marshal.ReleaseComObject(enumerator);
+            }
             return result.ToArray();
         }
 
@@ -402,40 +424,56 @@ namespace MicVolumeGuard
             float target = Clamp(targetPercent / 100f);
             int changed = 0;
             IMMDeviceEnumerator enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumeratorComObject());
-            IMMDeviceCollection collection;
-            if (enumerator.EnumAudioEndpoints(E_CAPTURE, DEVICE_STATE_ACTIVE, out collection) != 0) return 0;
-            uint count;
-            collection.GetCount(out count);
+            IMMDeviceCollection collection = null;
             Guid ctx = EventContext;
-            for (uint i = 0; i < count; i++)
+            try
             {
-                IMMDevice device;
-                if (collection.Item(i, out device) != 0) continue;
-                object volObject;
-                Guid iid = IID_IAudioEndpointVolume;
-                if (device.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out volObject) == 0)
+                Marshal.ThrowExceptionForHR(enumerator.EnumAudioEndpoints(E_CAPTURE, DEVICE_STATE_ACTIVE, out collection));
+                uint count;
+                Marshal.ThrowExceptionForHR(collection.GetCount(out count));
+                for (uint i = 0; i < count; i++)
                 {
-                    IAudioEndpointVolume vol = (IAudioEndpointVolume)volObject;
-                    float level;
-                    vol.GetMasterVolumeLevelScalar(out level);
-                    if (Math.Abs(level - target) > EPSILON)
+                    IMMDevice device;
+                    if (collection.Item(i, out device) != 0) continue;
+                    IAudioEndpointVolume vol = null;
+                    try
                     {
-                        vol.SetMasterVolumeLevelScalar(target, ref ctx);
-                        changed++;
-                        Log(string.Format("set {0}: {1:0.#}% -> {2:0.#}%", GetFriendlyName(device), level * 100f, target * 100f));
+                        object volObject;
+                        Guid iid = IID_IAudioEndpointVolume;
+                        Marshal.ThrowExceptionForHR(device.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out volObject));
+                        vol = (IAudioEndpointVolume)volObject;
+                        float level;
+                        Marshal.ThrowExceptionForHR(vol.GetMasterVolumeLevelScalar(out level));
+                        if (Math.Abs(level - target) > EPSILON)
+                        {
+                            Marshal.ThrowExceptionForHR(vol.SetMasterVolumeLevelScalar(target, ref ctx));
+                            changed++;
+                            Log(string.Format("set {0}: {1:0.#}% -> {2:0.#}%", GetFriendlyName(device), level * 100f, target * 100f));
+                        }
+                        if (unmute)
+                        {
+                            bool muted;
+                            Marshal.ThrowExceptionForHR(vol.GetMute(out muted));
+                            if (muted)
+                            {
+                                Marshal.ThrowExceptionForHR(vol.SetMute(false, ref ctx));
+                                changed++;
+                                Log("unmuted " + GetFriendlyName(device));
+                            }
+                        }
                     }
-                    if (unmute)
+                    finally
                     {
-                        bool muted;
-                        vol.GetMute(out muted);
-                        if (muted) { vol.SetMute(false, ref ctx); changed++; Log("unmuted " + GetFriendlyName(device)); }
+                        if (vol != null) Marshal.ReleaseComObject(vol);
+                        Marshal.ReleaseComObject(device);
                     }
-                    Marshal.ReleaseComObject(vol);
                 }
-                Marshal.ReleaseComObject(device);
             }
-            Marshal.ReleaseComObject(collection);
-            Marshal.ReleaseComObject(enumerator);
+            finally
+            {
+                if (collection != null) Marshal.ReleaseComObject(collection);
+                Marshal.ReleaseComObject(enumerator);
+            }
             return changed;
         }
 
@@ -460,7 +498,6 @@ namespace MicVolumeGuard
         {
             lock (_sync)
             {
-                if (!_running) return;
                 _running = false;
                 _signal.Set();
             }
@@ -480,21 +517,26 @@ namespace MicVolumeGuard
             {
                 _enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumeratorComObject());
                 _deviceCallback = new DeviceCallback();
-                _enumerator.RegisterEndpointNotificationCallback(_deviceCallback);
+                Marshal.ThrowExceptionForHR(_enumerator.RegisterEndpointNotificationCallback(_deviceCallback));
                 RefreshEndpoints();
+                EnforceAll();
 
                 while (_running)
                 {
-                    _signal.WaitOne(5000);
+                    _signal.WaitOne();
                     if (!_running) break;
 
                     string item;
                     bool rescan = false;
-                    List<string> ids = new List<string>();
-                    while (_work.TryDequeue(out item))
+                    HashSet<string> ids = new HashSet<string>();
+                    // Bound each batch so a noisy driver cannot starve enforcement.
+                    int batchSize = _work.Count;
+                    for (int i = 0; i < batchSize && _work.TryDequeue(out item); i++)
                     {
+                        byte ignored;
+                        _pending.TryRemove(item, out ignored);
                         if (item == "*") rescan = true;
-                        else if (!ids.Contains(item)) ids.Add(item);
+                        else ids.Add(item);
                     }
 
                     if (rescan)
@@ -514,7 +556,8 @@ namespace MicVolumeGuard
             }
             finally
             {
-                Cleanup();
+                try { Cleanup(); }
+                finally { _running = false; _logSignal.Set(); }
             }
         }
 
@@ -524,6 +567,9 @@ namespace MicVolumeGuard
             {
                 foreach (Endpoint ep in _endpoints.Values) DetachEndpoint(ep);
                 _endpoints.Clear();
+                string ignored;
+                while (_work.TryDequeue(out ignored)) { }
+                _pending.Clear();
                 if (_enumerator != null)
                 {
                     try
@@ -546,9 +592,12 @@ namespace MicVolumeGuard
                     if (ep.Callback != null) ep.Volume.UnregisterControlChangeNotify(ep.Callback);
                     Marshal.ReleaseComObject(ep.Volume);
                 }
-                if (ep.Device != null) Marshal.ReleaseComObject(ep.Device);
             }
             catch { }
+            finally
+            {
+                if (ep.Device != null) { try { Marshal.ReleaseComObject(ep.Device); } catch { } }
+            }
         }
 
         private static string GetFriendlyName(IMMDevice device)
@@ -560,10 +609,13 @@ namespace MicVolumeGuard
                 PropertyKey key = PKEY_Device_FriendlyName;
                 PropVariant value;
                 if (store.GetValue(ref key, out value) != 0) return "Unknown microphone";
-                string name = "Unknown microphone";
-                if (value.pointerValue != IntPtr.Zero) name = Marshal.PtrToStringUni(value.pointerValue);
-                PropVariantClear(ref value);   // the LPWSTR is owned by us, free it
-                return name;
+                try
+                {
+                    if (value.vt == 31 && value.pointerValue != IntPtr.Zero) // VT_LPWSTR
+                        return Marshal.PtrToStringUni(value.pointerValue);
+                    return "Unknown microphone";
+                }
+                finally { PropVariantClear(ref value); }
             }
             catch { return "Unknown microphone"; }
             finally { if (store != null) Marshal.ReleaseComObject(store); }
@@ -576,44 +628,42 @@ namespace MicVolumeGuard
             {
                 if (_enumerator == null) return;
                 IMMDeviceCollection collection;
-                if (_enumerator.EnumAudioEndpoints(E_CAPTURE, DEVICE_STATE_ACTIVE, out collection) != 0) return;
-                uint count;
-                collection.GetCount(out count);
-
+                Marshal.ThrowExceptionForHR(_enumerator.EnumAudioEndpoints(E_CAPTURE, DEVICE_STATE_ACTIVE, out collection));
                 HashSet<string> present = new HashSet<string>();
-                for (uint i = 0; i < count; i++)
+                try
                 {
-                    IMMDevice device;
-                    if (collection.Item(i, out device) != 0) continue;
-                    string id;
-                    device.GetId(out id);
-                    present.Add(id);
-
-                    if (_endpoints.ContainsKey(id))
+                    uint count;
+                    Marshal.ThrowExceptionForHR(collection.GetCount(out count));
+                    for (uint i = 0; i < count; i++)
                     {
-                        Marshal.ReleaseComObject(device);
-                        continue;
-                    }
+                        IMMDevice device;
+                        if (collection.Item(i, out device) != 0) continue;
+                        Endpoint ep = new Endpoint();
+                        ep.Device = device;
+                        try
+                        {
+                            string id;
+                            Marshal.ThrowExceptionForHR(device.GetId(out id));
+                            present.Add(id);
+                            if (_endpoints.ContainsKey(id)) continue;
 
-                    object volObject;
-                    Guid iid = IID_IAudioEndpointVolume;
-                    if (device.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out volObject) != 0)
-                    {
-                        Marshal.ReleaseComObject(device);
-                        continue;
+                            ep.Id = id;
+                            ep.Name = GetFriendlyName(device);
+                            object volObject;
+                            Guid iid = IID_IAudioEndpointVolume;
+                            Marshal.ThrowExceptionForHR(device.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out volObject));
+                            ep.Volume = (IAudioEndpointVolume)volObject;
+                            ep.Callback = new VolumeCallback(id);
+                            Marshal.ThrowExceptionForHR(ep.Volume.RegisterControlChangeNotify(ep.Callback));
+                            _endpoints[id] = ep;
+                            Log("locked: " + ep.Name);
+                            ep = null; // The endpoint dictionary now owns the COM references.
+                        }
+                        catch (Exception ex) { Log("attach error on " + ep.Name + ": " + ex.Message); }
+                        finally { if (ep != null) DetachEndpoint(ep); }
                     }
-
-                    Endpoint ep = new Endpoint();
-                    ep.Id = id;
-                    ep.Device = device;
-                    ep.Name = GetFriendlyName(device);
-                    ep.Volume = (IAudioEndpointVolume)volObject;
-                    ep.Callback = new VolumeCallback(id);
-                    ep.Volume.RegisterControlChangeNotify(ep.Callback);
-                    _endpoints[id] = ep;
-                    Log("locked: " + ep.Name);
                 }
-                Marshal.ReleaseComObject(collection);
+                finally { Marshal.ReleaseComObject(collection); }
 
                 List<string> gone = new List<string>();
                 foreach (string id in _endpoints.Keys) if (!present.Contains(id)) gone.Add(id);
@@ -641,10 +691,10 @@ namespace MicVolumeGuard
             {
                 Guid ctx = EventContext;
                 float level;
-                if (ep.Volume.GetMasterVolumeLevelScalar(out level) != 0) return;
+                Marshal.ThrowExceptionForHR(ep.Volume.GetMasterVolumeLevelScalar(out level));
                 if (Math.Abs(level - _target) > EPSILON)
                 {
-                    ep.Volume.SetMasterVolumeLevelScalar(_target, ref ctx);
+                    Marshal.ThrowExceptionForHR(ep.Volume.SetMasterVolumeLevelScalar(_target, ref ctx));
                     // Throttle the log so a driver fighting back cannot flood the file.
                     if ((DateTime.UtcNow - ep.LastLog).TotalSeconds >= 2)
                     {
@@ -655,16 +705,25 @@ namespace MicVolumeGuard
                 if (_unmute)
                 {
                     bool muted;
-                    if (ep.Volume.GetMute(out muted) == 0 && muted)
+                    Marshal.ThrowExceptionForHR(ep.Volume.GetMute(out muted));
+                    if (muted)
                     {
-                        ep.Volume.SetMute(false, ref ctx);
-                        Log("unmuted " + ep.Name);
+                        Marshal.ThrowExceptionForHR(ep.Volume.SetMute(false, ref ctx));
+                        if ((DateTime.UtcNow - ep.LastLog).TotalSeconds >= 2)
+                        {
+                            ep.LastLog = DateTime.UtcNow;
+                            Log("unmuted " + ep.Name);
+                        }
                     }
                 }
             }
             catch (Exception ex)
             {
                 Log("enforce error on " + ep.Name + ": " + ex.Message);
+                // A stale endpoint (for example after an audio-service restart) must
+                // be opened again at the next device event or safety rescan.
+                lock (_sync) { _endpoints.Remove(deviceId); }
+                DetachEndpoint(ep);
             }
         }
     }
@@ -716,22 +775,28 @@ Write-Log ('Mic Volume Guard started. Target: {0}%. Unmute: {1}. Safety rescan: 
 
 [MicVolumeGuard.MicLock]::Start([float]$Target, [bool]$Unmute)
 
-$stopping = $false
 $null = Register-EngineEvent -SourceIdentifier PowerShell.Exiting -Action { [MicVolumeGuard.MicLock]::Stop() }
 
 try {
-    $lastRescan = Get-Date
-    while (-not $stopping) {
-        Start-Sleep -Milliseconds 500
+    $rescanClock = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
         Drain-Log
-        if ($RescanSeconds -gt 0 -and ((Get-Date) - $lastRescan).TotalSeconds -ge $RescanSeconds) {
-            $lastRescan = Get-Date
+        if (-not [MicVolumeGuard.MicLock]::IsRunning) {
+            throw 'The audio worker stopped. Exiting with an error so Task Scheduler can restart the guard.'
+        }
+        $waitMilliseconds = -1
+        if ($RescanSeconds -gt 0 -and $rescanClock.Elapsed.TotalSeconds -ge $RescanSeconds) {
+            $rescanClock.Restart()
             [MicVolumeGuard.MicLock]::Rescan()
         }
+        if ($RescanSeconds -gt 0) {
+            $waitMilliseconds = [Math]::Max(1, [int]([long]$RescanSeconds * 1000 - $rescanClock.ElapsedMilliseconds))
+        }
+        [MicVolumeGuard.MicLock]::WaitForLog($waitMilliseconds)
     }
 } finally {
     [MicVolumeGuard.MicLock]::Stop()
     Drain-Log
     Write-Log 'Mic Volume Guard stopped.'
-    if ($script:Mutex) { $script:Mutex.ReleaseMutex() | Out-Null }
+    if ($script:Mutex) { $script:Mutex.ReleaseMutex() | Out-Null; $script:Mutex.Dispose() }
 }

@@ -57,6 +57,10 @@ jobs:
           Write-Host $out
           if ($out -match 'error CS|Cannot add type') { exit 1 }
 
+      - name: Regression tests (launcher and worker failures)
+        shell: powershell
+        run: .\tests\Test-Guard.ps1
+
       - name: Run the locker for 10 seconds
         shell: powershell
         run: |

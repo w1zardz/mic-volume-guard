@@ -35,7 +35,7 @@
 
 - **Locks every microphone**, not only the default one — USB headset, laptop array mic, webcam mic, capture card, virtual cable, Bluetooth headset. All of them.
 - **Event-driven**: subscribes to the Windows Core Audio (WASAPI) volume notifications. When something changes the level, the change is reverted in milliseconds.
-- **Zero CPU while idle**: the process sleeps until Windows wakes it. No busy loop, no 1-second timer hammering the audio API.
+- **Low idle CPU**: both threads wait for events; a configurable safety rescan runs every 30 seconds. No half-second log polling or redundant worker timer.
 - **Auto-detects new devices**: plug in a headset and it is locked immediately, without a restart.
 - **Runs in the background at logon**: hidden scheduled task, no console window, no tray icon, no admin rights.
 - **Zero dependencies**: pure PowerShell + inline C# COM interop. No Python, no .NET SDK, no NuGet, no pip, no installer.
@@ -48,8 +48,8 @@ A typical "set mic to 100" script runs `while ($true) { set volume; sleep 1 }`. 
 
 | | Polling loop | **Mic Volume Guard (event-driven)** |
 |---|---|---|
-| Reaction time | up to 1000 ms | **~1–5 ms** |
-| CPU when nothing happens | wakes 86 400 times/day | **0 — sleeps until an event** |
+| Reaction time | up to 1000 ms | **event-driven; depends on the driver and system load** |
+| Background checks | 86 400/day | **2 880/day by default; 0 with `-RescanSeconds 0`** |
 | New USB microphone | only after the next full rescan | **instantly (device notification)** |
 | Fights the driver | overwrites even when nothing changed | writes only when the value actually differs |
 | Slider in Windows UI | visibly jumps back after a delay | snaps back before you release the mouse |
@@ -83,7 +83,7 @@ powershell -ExecutionPolicy Bypass -File .\Install.ps1 -Target 100 -Unmute
 | `Install.bat` | Installs the background locker (starts at every logon). |
 | `Uninstall.bat` | Stops the locker and removes the scheduled task. |
 | `Status.bat` | Prints every recording device with its current volume. |
-| `MicVolumeGuard.ps1` | Runs the locker in the foreground (Ctrl+C to stop). |
+| `MicVolumeGuard.ps1` | Runs the locker in the foreground (close the window or run `Uninstall.bat` to stop). |
 | `MicVolumeGuard.ps1 -Once` | Sets every microphone to the target once and exits. |
 | `MicVolumeGuard.ps1 -Target 85` | Locks at 85% instead of 100%. |
 | `MicVolumeGuard.ps1 -Unmute` | Also keeps every microphone unmuted. |
@@ -116,6 +116,8 @@ Log file: `%LOCALAPPDATA%\MicVolumeGuard\MicVolumeGuard.log`
 4. A background worker thread reads the queue and calls `SetMasterVolumeLevelScalar(target)` with **our own event-context GUID**. Notifications carrying that GUID are ignored, so the locker never fights itself in an infinite loop.
 5. `IMMNotificationClient` catches devices being added, removed, enabled or disabled, and re-hooks the endpoint list.
 6. A safety re-scan every 30 seconds covers exotic drivers that change the level without firing a notification.
+7. Levels are enforced immediately at startup and after new devices are discovered. Pending events are coalesced per device to keep noisy drivers from growing the work queue indefinitely.
+8. The hidden launcher waits for PowerShell and forwards its exit code. A failed audio worker terminates the host, allowing Task Scheduler to restart it after one minute. Upgrades stop legacy detached processes from the previous installation.
 
 All of it is a single self-contained PowerShell file with inline C# — nothing is compiled or downloaded at install time.
 
@@ -134,7 +136,7 @@ All of it is a single self-contained PowerShell file with inline C# — nothing 
 ### Возможности
 
 - Держит на 100% **все микрофоны**: USB-гарнитура, встроенный массив ноутбука, микрофон веб-камеры, виртуальный кабель, Bluetooth-наушники.
-- **Не поллинг**, а события: реакция ~1–5 мс, нагрузка на процессор в простое — ноль.
+- Обработка событий без частого опроса: потоки спят между событиями, дополнительная проверка устройств — раз в 30 секунд. Скорость реакции зависит от драйвера и нагрузки.
 - Новое устройство воткнули — оно **автоматически** попадает под замок, перезапуск не нужен.
 - Автостарт при входе в Windows, **без окна консоли** и **без прав администратора**.
 - Никаких зависимостей: чистый PowerShell, ничего ставить не надо.
@@ -196,10 +198,16 @@ Yes. When the headset connects, the device notification fires and the endpoint i
 No, by design it only touches capture (recording) endpoints. That keeps the behaviour predictable.
 
 **How much RAM / CPU does it use?**
-One PowerShell process, ~30–50 MB RAM, ~0% CPU while nothing changes.
+One PowerShell process plus a small hidden script host. Memory and CPU depend on the Windows/.NET version and drivers. Both guard threads wait between events, with a safety rescan every 30 seconds by default. The optional hardware test reports measured CPU time and working set on your machine.
 
 **Is it safe? Any telemetry?**
-No network access at all. Everything is plain, readable PowerShell you can audit in one file: [`src/MicVolumeGuard.ps1`](src/MicVolumeGuard.ps1).
+No network access at all. The guard is plain, readable PowerShell: [`src/MicVolumeGuard.ps1`](src/MicVolumeGuard.ps1).
+
+## Regression tests
+
+Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-Guard.ps1` to check syntax, C# compilation, hidden-launcher exit handling, scoped process cleanup, and worker-failure reporting. These tests also run in GitHub Actions.
+
+Add `-Hardware` to verify immediate startup enforcement, event-based restoration with the safety timer disabled, unchanged mute state, single-instance behavior, and idle resource usage on real microphones. Stop any installed guard first. This test briefly changes **all active microphone volumes** and leaves them at **100%**; it does not change mute.
 
 ## Troubleshooting
 
